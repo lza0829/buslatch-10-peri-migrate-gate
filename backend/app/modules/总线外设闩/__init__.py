@@ -78,6 +78,11 @@ def 演示复位(c) -> dict:
     初始化(c)
     for t in ("冲突账", "会话廊", "租约簿", "外设册", "总线台", "板卡册"):
         c.execute(f"DELETE FROM {t}")
+    if c.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='迁线册'"
+    ).fetchone():
+        c.execute("DELETE FROM 迁线册")
+        c.execute("DELETE FROM 迁线闸")
     ts = 现在()
     c.execute("INSERT INTO 板卡册(板号,名,入册时) VALUES(?,?,?)", ("板甲", "主控板甲", ts))
     c.execute("INSERT INTO 板卡册(板号,名,入册时) VALUES(?,?,?)", ("板乙", "扩展板乙", ts))
@@ -120,6 +125,10 @@ def 总览(c) -> dict:
 
 
 def 开会话(c, 外设号: str, 幂等键: str = "") -> dict:
+    if c.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='迁线闸'"
+    ).fetchone() and c.execute("SELECT 1 FROM 迁线闸 LIMIT 1").fetchone():
+        raise 闩异常("迁写与开写同窗只许一笔，失败闭")
     p = c.execute("SELECT * FROM 外设册 WHERE 外设号=?", (外设号,)).fetchone()
     if not p:
         raise 闩异常("外设不存在")
@@ -243,10 +252,24 @@ def 核证(c) -> dict:
         bus = c.execute("SELECT * FROM 总线台 WHERE 总线键=?", (t["总线键"],)).fetchone()
         if not bus or bus["占用态"] != "占用" or bus["持有租约"] != t["租约号"]:
             问题.append(f"有效租约{t['租约号']}未反映在总线占用")
+
+    迁核对 = {"核对位": True, "迁线错码": "", "迁线问题": [], "双线占用": [],
+             "迁线证据数": 0, "迁线缺口数": 0}
+    if c.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='迁线册'"
+    ).fetchone():
+        from app.modules import 外设迁线闸
+
+        迁核对 = 外设迁线闸.迁线核(c)
+        问题.extend(迁核对["迁线问题"])
     return {
         "核对位": len(问题) == 0,
         "问题": 问题,
         "占用总线数": len(占用),
         "开会话数": len(开),
         "有效租约数": len(租),
+        "迁线错码": 迁核对["迁线错码"],
+        "双线占用": 迁核对["双线占用"],
+        "迁线证据数": 迁核对["迁线证据数"],
+        "迁线缺口数": 迁核对["迁线缺口数"],
     }

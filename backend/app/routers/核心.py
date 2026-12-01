@@ -1,8 +1,8 @@
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from app.db import 连接
-from app.modules import 总线外设闩
+from app.db import 连接, 预置目录
+from app.modules import 总线外设闩, 外设迁线闸
 
 api = APIRouter()
 
@@ -137,5 +137,87 @@ def 总线验():
     c = 连接()
     try:
         return 总线外设闩.核证(c)
+    finally:
+        c.close()
+
+
+class 迁线入(BaseModel):
+    外设号: str
+    新总线键: str
+    幂等键: str = ""
+    断点: str = ""
+
+
+@api.post("/外设迁线/迁")
+def 迁线(body: 迁线入):
+    c = 连接()
+    try:
+        return 外设迁线闸.迁线(c, body.外设号, body.新总线键, body.幂等键, body.断点)
+    except 外设迁线闸.迁线异常 as e:
+        raise HTTPException(409, str(e)) from e
+    finally:
+        c.close()
+
+
+@api.post("/外设迁线/拉起")
+def 半截拉起():
+    c = 连接()
+    try:
+        return 外设迁线闸.拉起(c)
+    finally:
+        c.close()
+
+
+class 剪证入(BaseModel):
+    证据号: str
+
+
+@api.post("/外设迁线/剪证")
+def 剪证(body: 剪证入):
+    c = 连接()
+    try:
+        return 外设迁线闸.剪证(c, body.证据号)
+    except 外设迁线闸.迁线异常 as e:
+        raise HTTPException(409, str(e)) from e
+    finally:
+        c.close()
+
+
+@api.get("/迁线册")
+def 列迁线证据():
+    c = 连接()
+    try:
+        return 外设迁线闸.列证据(c)
+    finally:
+        c.close()
+
+
+@api.get("/迁线核")
+def 迁线核():
+    c = 连接()
+    try:
+        return 外设迁线闸.迁线核(c)
+    finally:
+        c.close()
+
+
+@api.post("/演示/迁线同票册")
+def 演示同票册():
+    c = 连接()
+    try:
+        return 外设迁线闸.装同票册(c, str(预置目录 / "迁线同票册.json"))
+    except 外设迁线闸.迁线异常 as e:
+        raise HTTPException(409, str(e)) from e
+    finally:
+        c.close()
+
+
+@api.post("/演示/迁线缺口册")
+def 演示缺口册():
+    c = 连接()
+    try:
+        return 外设迁线闸.装缺口册(c, str(预置目录 / "迁线缺口册.json"))
+    except 外设迁线闸.迁线异常 as e:
+        raise HTTPException(409, str(e)) from e
     finally:
         c.close()

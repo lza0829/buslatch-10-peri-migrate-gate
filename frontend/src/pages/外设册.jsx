@@ -8,7 +8,7 @@ export default function 外设册() {
   return (
     <div>
       <h1 className="题">外设册</h1>
-      <p className="述">外设挂接总线键与地址摘要。开会话以此外设号为入口。</p>
+      <p className="述">外设挂接总线键与地址摘要。总线键为只读展示，迁线后值由「迁线湾」同票改键，本页不直接写。</p>
       <Table rows={rows} />
     </div>
   );
